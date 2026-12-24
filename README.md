@@ -62,3 +62,40 @@ mtx.close()
 mtx.unlink() # if you want to delete the mutex. 
              # Don't do this if you are using it somewhere else.
 ```
+
+### FileLock
+
+Use a dedicated file to coordinate readers and writers across local processes.
+All callers must use the same file. Create its parent directory first.
+
+```python
+from ipc_sync import FileLock
+
+with FileLock("watcher.lock"):
+    ...  # one writer
+
+with FileLock("watcher.lock", shared=True):
+    ...  # multiple readers can hold the lock together
+```
+
+For a status check, open an existing lock file without creating one.
+A missing file raises `FileNotFoundError`.
+
+```python
+reader = FileLock("watcher.lock", shared=True, create=False)
+if reader.acquire(blocking=False):
+    try:
+        ...  # no writer holds the lock
+    finally:
+        reader.release()
+```
+
+`acquire()` waits by default. Pass `blocking=False` for an immediate attempt or
+`timeout=2.5` to wait up to 2.5 seconds. Both return `False` on contention
+once the wait expires. Use a separate instance for each concurrent caller.
+The lock is non-reentrant. `with lock.guard():` also works.
+
+The lock uses `flock` on POSIX and `LockFileEx` on the first byte on Windows.
+Keep the file in place. Unlocking closes the handle and leaves the file intact.
+After a process exits, the OS releases its lock once all handles to that open
+file description are closed. Avoid passing a held lock across a fork.
