@@ -62,3 +62,20 @@ mtx.close()
 mtx.unlink() # if you want to delete the mutex. 
              # Don't do this if you are using it somewhere else.
 ```
+
+## Releasing
+
+Before the first automated release, configure trusted publishing.
+
+1. Create the GitHub Actions environment `pypi` and restrict deployments to release tags.
+2. In [PyPI project settings](https://pypi.org/manage/project/ipc-sync/settings/publishing/),
+   add a GitHub trusted publisher for `monchin/ipc-sync`, workflow `release.yml`,
+   environment `pypi`. No PyPI token is required.
+
+Update `__version__` in `src/ipc_sync/__init__.py` and the changelog before tagging
+the release commit. Push a tag matching the wheel version exactly, including the
+`v` prefix (for example, `v0.1.0.post1`). Use a new version for each release.
+
+Pull requests build and test the package. A matching tag push also publishes the
+wheel and source archive to PyPI, then attaches the same files to a GitHub release.
+If only the GitHub release fails, re-run the failed job to reuse the published files.
