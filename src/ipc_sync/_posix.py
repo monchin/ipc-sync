@@ -4,10 +4,11 @@ from ctypes import CDLL, c_char_p, c_int, c_void_p
 
 from ._base import BaseMutex, BaseSemaphore
 
-libc = CDLL(ctypes.util.find_library("c"))
+libc = CDLL(ctypes.util.find_library("c"), use_errno=True)
 
 libc.sem_open.restype = c_void_p
-libc.sem_open.argtypes = [c_char_p, c_int, c_int, c_int]
+# sem_open is variadic. Apple ARM64 passes mode and value differently from fixed arguments.
+libc.sem_open.argtypes = [c_char_p, c_int]
 
 libc.sem_wait.argtypes = [c_void_p]
 libc.sem_post.argtypes = [c_void_p]
@@ -25,9 +26,10 @@ class Semaphore(BaseSemaphore):
                 self._name.encode("utf-8"), os.O_CREAT | os.O_EXCL, mode, init_val
             )
         else:
-            self._sem = libc.sem_open(self._name.encode("utf-8"), os.O_RDWR, mode, init_val)
+            self._sem = libc.sem_open(self._name.encode("utf-8"), 0)
 
-        if self._sem is None:
+        # SEM_FAILED is (sem_t *)-1 on macOS and NULL on Linux with glibc.
+        if self._sem in (None, c_void_p(-1).value):
             raise OSError(
                 ctypes.get_errno(),
                 f"Failed to {'create' if create else 'open'} named semaphore '{self._name}'",
