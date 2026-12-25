@@ -3,9 +3,12 @@ from __future__ import annotations
 import ctypes
 import errno
 import multiprocessing as mp
+import sys
 from collections.abc import MutableSequence
+from contextlib import closing
 from multiprocessing.sharedctypes import RawArray
 from typing import Literal
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -19,6 +22,13 @@ if SYS == "nt":
 
 elif SYS == "posix":
     PlatFormError = OSError
+
+
+def _close_and_unlink(obj: Semaphore | Mutex) -> None:
+    try:
+        obj.close()
+    finally:
+        obj.unlink()
 
 
 def test_open_non_existing():
@@ -41,8 +51,41 @@ def test_exclusive_create_preserves_errno():
         other = Semaphore(name, False)
         other.close()
     finally:
-        sem.close()
-        sem.unlink()
+        _close_and_unlink(sem)
+
+
+@pytest.mark.skipif(SYS != "posix", reason="POSIX variadic arguments")
+@pytest.mark.parametrize(
+    ("kwargs", "error"),
+    [
+        ({"mode": b"0600"}, TypeError),
+        ({"init_val": 1.5}, TypeError),
+        ({"init_val": 1 << 32}, OverflowError),
+    ],
+)
+def test_invalid_create_argument(
+    monkeypatch: pytest.MonkeyPatch, kwargs, error: type[Exception]
+) -> None:
+    def unexpected_open(*args: object) -> None:
+        pytest.fail("Invalid arguments reached sem_open")
+
+    monkeypatch.setattr("ipc_sync._posix.libc.sem_open", unexpected_open)
+    with pytest.raises(error):
+        Semaphore("/invalid", True, **kwargs)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Darwin permits descriptor zero")
+def test_zero_handle(monkeypatch: pytest.MonkeyPatch) -> None:
+    close = Mock(return_value=0)
+    monkeypatch.setattr("ipc_sync._posix.libc.sem_open", lambda *_: None)
+    monkeypatch.setattr("ipc_sync._posix.libc.sem_close", close)
+    monkeypatch.setattr("ipc_sync._posix.libc.sem_post", lambda _: 0)
+    sem = Semaphore("/zero", False)
+    sem.close()
+    sem.close()
+    close.assert_called_once_with(0)
+    with pytest.raises(ValueError):
+        sem.post()
 
 
 def kernel(int_buf: MutableSequence[int], mode: Literal["mutex", "semaphore"], obj_name: str):
@@ -51,10 +94,10 @@ def kernel(int_buf: MutableSequence[int], mode: Literal["mutex", "semaphore"], o
         obj = Mutex(obj_name, False)
     elif mode == "semaphore":
         obj = Semaphore(obj_name, False)
-    for _ in range(10000):
-        with obj.guard():
-            int_buf[0] += 1
-    obj.close()
+    with closing(obj):
+        for _ in range(10000):
+            with obj.guard():
+                int_buf[0] += 1
 
 
 def body_for_test(mode: Literal["mutex", "semaphore"]):
@@ -64,20 +107,25 @@ def body_for_test(mode: Literal["mutex", "semaphore"]):
         obj = Mutex(obj_name, True)
     elif mode == "semaphore":
         obj = Semaphore(obj_name, True, 1)
-    buf = RawArray(ctypes.c_int, 1)
     try:
+        buf = RawArray(ctypes.c_int, 1)
         for _ in range(5):
             buf[0] = 0
-            p1 = mp.Process(target=kernel, args=(buf, mode, obj_name))
-            p2 = mp.Process(target=kernel, args=(buf, mode, obj_name))
-            p1.start()
-            p2.start()
-            p1.join()
-            p2.join()
-            assert buf[0] == 20000
+            workers = [mp.Process(target=kernel, args=(buf, mode, obj_name)) for _ in range(2)]
+            try:
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join(timeout=30)
+                    assert worker.exitcode == 0, f"{worker.name} failed or timed out"
+                assert buf[0] == 20000
+            finally:
+                for worker in workers:
+                    if worker.is_alive():
+                        worker.kill()
+                        worker.join(timeout=5)
     finally:
-        obj.close()
-        obj.unlink()
+        _close_and_unlink(obj)
 
 
 def test_semaphore_guard():
