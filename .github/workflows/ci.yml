@@ -25,7 +25,7 @@ jobs:
       - name: Check the lockfile and install lint tools
         run: |
           pdm lock --check --strict -dG test -dG lint
-          pdm sync --no-self --no-default -dG lint
+          pdm sync --no-self --no-default -dG lint -dG test
       - run: pdm run lint
       - run: pdm build
       - name: Check the release tag against the wheel
