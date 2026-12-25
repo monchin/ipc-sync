@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "monchin", email = "pazzinter@126.com" }
 ]
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 dependencies = [
     "pywin32>=308 ; sys_platform == 'win32'",
 ]
@@ -15,12 +15,11 @@ keywords = ["IPC", "cross-platform"]
 classifiers = [
     "Topic :: Utilities",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
 
 [project.urls]
@@ -30,10 +29,13 @@ Repository = "https://github.com/monchin/ipc-sync"
 [dependency-groups]
 test = [
     "pytest>=8.3.4",
+    "installer>=0.7",
 ]
 lint = [
-    "types-pywin32>=308.0.0.20241221; sys_platform == \"win32\"",
-    "mypy>=1.14.1",
+    "ty==1.5.0",
+    "ruff==0.17.8",
+    "codespell==2.4.3",
+    "types-pywin32==312.0.0.20261224",
 ]
 
 [build-system]
@@ -44,9 +46,13 @@ build-backend = "pdm.backend"
 version = { source = "file", path = "src/ipc_sync/__init__.py" }
 
 [tool.pdm.scripts]
-fmt = {composite=["ruff check --select I --fix .", "ruff format ."]}
-test = "pytest tests"
+fmt = {composite=["ruff check --select I --fix src tests", "ruff format src tests"]}
+test = "python -m pytest tests"
+lint = {composite=["ty check", "ruff check src tests", "ruff format --check src tests", "codespell"]}
 
+[tool.ty.environment]
+python-version = "3.11"
+root = ["./src", "."]
 
 [tool.ruff.lint]
 # See list of rules at: https://docs.astral.sh/ruff/rules/
