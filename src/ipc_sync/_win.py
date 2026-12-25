@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Final
+from typing import Final, cast
 
 import win32api
 import win32event
@@ -28,6 +28,8 @@ class AccessRight:
 
 
 class Semaphore(BaseSemaphore):
+    _sem: int
+
     def __init__(
         self,
         name: str,
@@ -37,15 +39,16 @@ class Semaphore(BaseSemaphore):
     ):
         super().__init__(name, create, init_val)
 
-        try:
-            if create:
-                self._sem = win32event.CreateSemaphore(None, init_val, init_val, name)  # type: ignore
-            else:
-                self._sem = win32event.OpenSemaphore(mode, False, name)  # type: ignore
-
-        except Exception as e:
-            self._sem = None
-            raise e
+        # pywin32 accepts None for default security attributes.
+        if create:
+            self._sem = win32event.CreateSemaphore(
+                None,  # ty: ignore[invalid-argument-type]
+                init_val,
+                init_val,
+                name,
+            )
+        else:
+            self._sem = win32event.OpenSemaphore(mode, False, name)
 
     def wait(self):
         win32event.WaitForSingleObject(self._sem, win32event.INFINITE)
@@ -59,17 +62,17 @@ class Semaphore(BaseSemaphore):
 
 
 class Mutex(BaseMutex):
+    _mutex: int
+
     def __init__(self, name: str, create: bool, mode: int = AccessRight.MUTEX_ALL_ACCESS):
         super().__init__(name)
 
-        try:
-            if create:
-                self._mutex = win32event.CreateMutex(None, False, name)  # type: ignore
-            else:
-                self._mutex = win32event.OpenMutex(mode, False, name)  # type: ignore
-        except Exception as e:
-            self._mutex = None
-            raise e
+        if create:
+            # Keep the owned PyHANDLE alive. The stubs model handle consumers as taking int.
+            handle = win32event.CreateMutex(None, False, name)  # ty: ignore[invalid-argument-type]
+            self._mutex = cast(int, handle)
+        else:
+            self._mutex = win32event.OpenMutex(mode, False, name)
 
     def acquire(self):
         win32event.WaitForSingleObject(self._mutex, win32event.INFINITE)
