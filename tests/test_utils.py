@@ -7,17 +7,17 @@ from multiprocessing.sharedctypes import RawArray
 from typing import Literal, MutableSequence, Union
 from uuid import uuid4
 
-import pytest  # type: ignore
+import pytest
 
 from ipc_sync import SYS, Mutex, Semaphore
 
 if SYS == "nt":
     import pywintypes
 
-    PlatFormError = pywintypes.error  # type: ignore
+    PlatFormError = pywintypes.error
 
 elif SYS == "posix":
-    PlatFormError = OSError  # type: ignore
+    PlatFormError = OSError
 
 
 def test_open_non_existing():
