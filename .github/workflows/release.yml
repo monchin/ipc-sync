@@ -25,7 +25,6 @@ jobs:
           path: dist/
       - uses: pdm-project/setup-pdm@544d7237314ee09c256785bd360f6b30add38b37 # v4.6
         with:
-          version: '2.30.0'
           python-version: '3.12'
       - run: pdm publish --no-build
 
