@@ -25,7 +25,7 @@ jobs:
           python-version: '3.12'
       - name: Install locked development tools
         run: |
-          python -m pip install pdm==2.28.2 build twine
+          python -m pip install pdm==2.29.8 build twine
           pdm lock --check -dG test -dG lint
           pdm sync --no-self --no-default -dG test -dG lint
       - name: Check types, lint, formatting and spelling
