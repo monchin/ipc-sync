@@ -3,8 +3,9 @@ from __future__ import annotations
 import ctypes
 import errno
 import multiprocessing as mp
+from collections.abc import MutableSequence
 from multiprocessing.sharedctypes import RawArray
-from typing import Literal, MutableSequence, Union
+from typing import Literal
 from uuid import uuid4
 
 import pytest
@@ -45,7 +46,7 @@ def test_exclusive_create_preserves_errno():
 
 
 def kernel(int_buf: MutableSequence[int], mode: Literal["mutex", "semaphore"], obj_name: str):
-    obj: Union[Semaphore, Mutex]
+    obj: Semaphore | Mutex
     if mode == "mutex":
         obj = Mutex(obj_name, False)
     elif mode == "semaphore":
@@ -58,7 +59,7 @@ def kernel(int_buf: MutableSequence[int], mode: Literal["mutex", "semaphore"], o
 
 def body_for_test(mode: Literal["mutex", "semaphore"]):
     obj_name = f"/ipc_{uuid4().hex[:16]}"
-    obj: Union[Semaphore, Mutex]
+    obj: Semaphore | Mutex
     if mode == "mutex":
         obj = Mutex(obj_name, True)
     elif mode == "semaphore":
