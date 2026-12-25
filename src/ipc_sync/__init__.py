@@ -1,4 +1,4 @@
-__version__ = "0.1.0.post1"
+__version__ = "0.2.0"
 
 from ._env import SYS
 from ._file_lock import FileLock
