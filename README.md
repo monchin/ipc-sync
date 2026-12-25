@@ -7,7 +7,7 @@ You can create a named IPC tool like semaphore or mutex here. Onced you created 
 Requires Python 3.11 or later.
 
 ```bash
-pdm add ipc-sync
+pip install ipc-sync
 ```
 ## Usage
 ### Semaphore
