@@ -6,11 +6,11 @@ import math
 import os
 import sys
 import time
+from collections.abc import Generator
 from contextlib import contextmanager
 from io import FileIO
 from pathlib import Path
 from types import TracebackType
-from typing import Generator
 
 if sys.platform == "win32":
     import msvcrt
