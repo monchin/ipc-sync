@@ -4,7 +4,7 @@
 [metadata]
 groups = ["default", "lint", "test"]
 strategy = ["inherit_metadata"]
-lock_version = "4.5.1"
+lock_version = "4.6.0"
 content_hash = "sha256:1a8d1ca244d3bacf108080e1a1a53942dd5bafeeaa99df4eefee641d98f49fb3"
 
 [[metadata.targets]]
