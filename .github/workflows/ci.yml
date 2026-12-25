@@ -37,6 +37,15 @@ jobs:
           fi
           mkdir distributions
           cp "dist/ipc_sync-$version-py3-none-any.whl" "dist/ipc_sync-$version.tar.gz" distributions/
+      - name: Extract release notes for the verified tag
+        if: github.ref_type == 'tag'
+        run: python scripts/release_notes.py "${GITHUB_REF_NAME#v}" > release-notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
       - name: Install and test the source distribution
         run: |
           source_dir=$(mktemp -d)
