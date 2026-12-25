@@ -89,11 +89,15 @@ class FileLock:
                     return False
             else:
                 deadline = time.monotonic() + timeout
+                # Leave room for retries even when the timeout is shorter than 50 ms.
+                interval = min(0.05, timeout / 10)
                 while not _lock(file.fileno(), self._shared, False):
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         return False
-                    time.sleep(min(remaining, 0.05))
+                    time.sleep(min(remaining, interval))
+                    if time.monotonic() >= deadline:
+                        return False
             self._file = file
             return True
         finally:

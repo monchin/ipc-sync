@@ -4,6 +4,7 @@ import multiprocessing as mp
 import time
 from multiprocessing.synchronize import Event
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -53,13 +54,45 @@ def test_process_contention_and_recovery(tmp_path: Path, shared: bool) -> None:
             owner.join(10)
 
 
-def test_existing_only_and_no_truncation(tmp_path: Path) -> None:
+@pytest.mark.parametrize("wake_time", [None, 0.02, 0.03])
+def test_timed_retry_after_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wake_time: float | None
+) -> None:
     path = tmp_path / "watcher.lock"
-    reader = FileLock(path, shared=True, create=False)
+    owner, waiter = FileLock(path), FileLock(path)
+    assert owner.acquire(timeout=0)
+    now = 0.0
+    timeout = 0.02
+
+    def sleep(delay: float) -> None:
+        nonlocal now
+        # Release the actual lock just before the waiting caller wakes.
+        now = delay if wake_time is None else wake_time
+        owner.release()
+
+    clock = SimpleNamespace(monotonic=lambda: now, sleep=sleep)
+    monkeypatch.setattr("ipc_sync._file_lock.time", clock)
+    if wake_time is None:
+        assert waiter.acquire(timeout=timeout)
+        assert 0 < now < timeout
+    else:
+        assert not waiter.acquire(timeout=timeout)
+        assert waiter.acquire(timeout=0)
+    waiter.release()
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_missing_file_is_not_created(tmp_path: Path, shared: bool) -> None:
+    path = tmp_path / "watcher.lock"
+    lock = FileLock(path, shared=shared, create=False)
     with pytest.raises(FileNotFoundError):
-        reader.acquire(blocking=False)
+        lock.acquire(blocking=False)
     assert not path.exists()
 
+
+def test_existing_file_is_not_truncated(tmp_path: Path) -> None:
+    path = tmp_path / "watcher.lock"
+    reader = FileLock(path, shared=True, create=False)
     path.write_bytes(b"registration")
     with FileLock(path, create=False):
         assert not reader.acquire(blocking=False)
