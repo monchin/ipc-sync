@@ -22,7 +22,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: distributions
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+          path: dist/
+      - uses: pdm-project/setup-pdm@544d7237314ee09c256785bd360f6b30add38b37 # v4.6
+        with:
+          version: '2.30.0'
+          python-version: '3.12'
+      - run: pdm publish --no-build
 
   release:
     needs: publish
@@ -33,6 +38,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: distributions
+          path: dist/
       - name: Create a GitHub release with the published distributions
         env:
           GH_TOKEN: ${{ github.token }}
