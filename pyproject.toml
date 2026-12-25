@@ -32,8 +32,10 @@ test = [
     "pytest>=8.3.4",
 ]
 lint = [
-    "types-pywin32>=308.0.0.20241221; sys_platform == \"win32\"",
-    "mypy>=1.14.1",
+    "ty==1.5.0",
+    "ruff==0.17.8",
+    "codespell[toml]==2.4.3; python_version >= '3.9'",
+    "types-pywin32==312.0.0.20261224; python_version >= '3.10'",
 ]
 
 [build-system]
@@ -44,9 +46,13 @@ build-backend = "pdm.backend"
 version = { source = "file", path = "src/ipc_sync/__init__.py" }
 
 [tool.pdm.scripts]
-fmt = {composite=["ruff check --select I --fix .", "ruff format ."]}
-test = "pytest tests"
+fmt = {composite=["ruff check --select I --fix src tests", "ruff format src tests"]}
+test = "python -m pytest tests"
+lint = {composite=["ty check", "ruff check src tests", "ruff format --check src tests", "codespell"]}
 
+[tool.ty.environment]
+python-version = "3.8"
+root = ["./src", "."]
 
 [tool.ruff.lint]
 # See list of rules at: https://docs.astral.sh/ruff/rules/

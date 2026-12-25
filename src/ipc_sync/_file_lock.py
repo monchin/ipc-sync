@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from io import FileIO
 from pathlib import Path
 from types import TracebackType
-from typing import Iterator
+from typing import Generator
 
 if sys.platform == "win32":
     import msvcrt
@@ -124,7 +124,7 @@ class FileLock:
         self.release()
 
     @contextmanager
-    def guard(self) -> Iterator[None]:
+    def guard(self) -> Generator[None, None, None]:
         """Provide the same context manager interface as Mutex and Semaphore."""
         with self:
             yield
