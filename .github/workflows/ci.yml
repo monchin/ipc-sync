@@ -26,18 +26,28 @@ jobs:
           pdm lock --check --strict -dG test -dG lint
           pdm sync --no-self --no-default -dG lint -dG test
       - run: pdm run lint
+      - run: pdm run python -m pytest scripts
       - run: pdm build
-      - name: Check the release tag against the wheel
-        if: github.ref_type == 'tag'
+      - name: Select the wheel and source distribution
         run: |
-          if [[ ! -f "dist/ipc_sync-${GITHUB_REF_NAME#v}-py3-none-any.whl" ]]; then
-            echo "::error::No wheel matches $GITHUB_REF_NAME"
+          version=$(pdm show --version)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag does not match package version $version"
             exit 1
           fi
+          mkdir distributions
+          cp "dist/ipc_sync-$version-py3-none-any.whl" "dist/ipc_sync-$version.tar.gz" distributions/
+      - name: Install and test the source distribution
+        run: |
+          source_dir=$(mktemp -d)
+          tar -xzf distributions/*.tar.gz -C "$source_dir" --strip-components=1
+          cd "$source_dir"
+          pdm sync --no-editable -L "$GITHUB_WORKSPACE/pdm.lock" -dG test
+          pdm run python -m pytest "$GITHUB_WORKSPACE/tests"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: distributions
-          path: dist/
+          path: distributions/
           if-no-files-found: error
 
   test:

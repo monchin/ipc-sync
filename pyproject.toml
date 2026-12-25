@@ -46,9 +46,9 @@ build-backend = "pdm.backend"
 version = { source = "file", path = "src/ipc_sync/__init__.py" }
 
 [tool.pdm.scripts]
-fmt = {composite=["ruff check --select I --fix src tests", "ruff format src tests"]}
+fmt = {composite=["ruff check --select I --fix src tests scripts", "ruff format src tests scripts"]}
 test = "python -m pytest tests"
-lint = {composite=["ty check", "ruff check src tests", "ruff format --check src tests", "codespell"]}
+lint = {composite=["ty check", "ruff check src tests scripts", "ruff format --check src tests scripts", "codespell"]}
 
 [tool.ty.environment]
 python-version = "3.11"
