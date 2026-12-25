@@ -12,13 +12,19 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   publish:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
     needs: ci
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/publish.py
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: distributions
@@ -26,7 +32,7 @@ jobs:
       - uses: pdm-project/setup-pdm@544d7237314ee09c256785bd360f6b30add38b37 # v4.6
         with:
           python-version: '3.12'
-      - run: pdm publish --no-build
+      - run: python scripts/publish.py
 
   release:
     needs: publish
@@ -42,5 +48,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+          prefix="dist/ipc_sync-${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "$prefix-py3-none-any.whl" "$prefix.tar.gz" \
+            --repo "$GITHUB_REPOSITORY" \
             --verify-tag --generate-notes
